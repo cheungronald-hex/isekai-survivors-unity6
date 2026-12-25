@@ -60,6 +60,22 @@ namespace IsekaiSurvivors.Combat
                 return 0f;
             }
 
+            // Prevent self-damage and friendly fire (player skills never hurt players)
+            if (damageInfo.Source != null)
+            {
+                if (damageInfo.Source == gameObject)
+                {
+                    return 0f;
+                }
+
+                bool sourceIsPlayer = damageInfo.Source.GetComponent<PlayerController>() != null;
+                bool targetIsPlayer = _playerController != null;
+                if (sourceIsPlayer == targetIsPlayer)
+                {
+                    return 0f;
+                }
+            }
+
             // Honor Dash invulnerability frames on the player
             if (_playerController != null && _playerController.IsInvulnerable)
             {

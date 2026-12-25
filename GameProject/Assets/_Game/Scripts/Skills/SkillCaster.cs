@@ -308,7 +308,15 @@ namespace IsekaiSurvivors.Skills
             for (int i = 0; i < hitCount; i++)
             {
                 Collider col = _targetBuffer[i];
-                if (col == null) continue;
+                if (col == null || col.transform == transform || col.GetComponent<PlayerController>() != null)
+                {
+                    continue;
+                }
+
+                if (col.GetComponent<IsekaiSurvivors.Combat.IDamageable>() == null)
+                {
+                    continue;
+                }
 
                 float sqrDist = (col.transform.position - origin).sqrMagnitude;
                 if (sqrDist < bestSqrDist)

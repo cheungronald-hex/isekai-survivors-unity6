@@ -542,8 +542,18 @@ namespace IsekaiSurvivors.Editor
             if (!obj.TryGetComponent<Renderer>(out var rend)) return;
             Shader shader = Shader.Find(ToonShaderName) ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             if (shader == null) return;
-            var mat = new Material(shader);
-            mat.SetColor("_BaseColor", color);
+
+            EnsureDir(TemplateMatDir);
+            string hex = ColorUtility.ToHtmlStringRGB(color);
+            string matPath = $"{TemplateMatDir}/Auto_{hex}.mat";
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                mat.SetColor("_BaseColor", color);
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+
             rend.sharedMaterial = mat;
         }
 
