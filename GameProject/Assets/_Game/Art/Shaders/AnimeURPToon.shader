@@ -149,7 +149,7 @@ Shader "IsekaiSurvivors/URP/AnimeToon"
                 Varyings OUT;
                 float4 clipPos = TransformObjectToHClip(IN.positionOS.xyz);
                 float3 normalVS = mul((float3x3)UNITY_MATRIX_IT_MV, IN.normalOS);
-                float2 clipNormal = normalize(TransformViewToHClip(normalVS).xy + 1e-5);
+                float2 clipNormal = normalize(mul((float3x3)UNITY_MATRIX_P, normalVS).xy + 1e-5);
 
                 // Extrude in clip space by consistent pixel width regardless of isometric distance
                 float2 pixelOffset = (clipNormal * _OutlineWidth * 2.0) / _ScreenParams.xy;
