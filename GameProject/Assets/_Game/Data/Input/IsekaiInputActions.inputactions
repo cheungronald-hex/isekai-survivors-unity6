@@ -1,0 +1,126 @@
+{
+    "name": "IsekaiInputActions",
+    "maps": [
+        {
+            "name": "Gameplay",
+            "id": "a1b2c3d4-1111-4000-8000-000000000001",
+            "actions": [
+                { "name": "Move", "type": "Value", "id": "a1b2c3d4-1111-4000-8000-000000000010", "expectedControlType": "Vector2" },
+                { "name": "Aim", "type": "Value", "id": "a1b2c3d4-1111-4000-8000-000000000011", "expectedControlType": "Vector2" },
+                { "name": "Dash", "type": "Button", "id": "a1b2c3d4-1111-4000-8000-000000000012", "expectedControlType": "Button" },
+                { "name": "Interact", "type": "Button", "id": "a1b2c3d4-1111-4000-8000-000000000013", "expectedControlType": "Button" },
+                { "name": "Pause", "type": "Button", "id": "a1b2c3d4-1111-4000-8000-000000000014", "expectedControlType": "Button" }
+            ],
+            "bindings": [
+                { "name": "WASD_P1", "id": "p1m0", "path": "2DVector", "action": "Move", "isComposite": true, "isPartOfComposite": false },
+                { "name": "up", "id": "p1m1", "path": "<Keyboard>/w", "action": "Move", "groups": "Keyboard_P1", "isPartOfComposite": true },
+                { "name": "down", "id": "p1m2", "path": "<Keyboard>/s", "action": "Move", "groups": "Keyboard_P1", "isPartOfComposite": true },
+                { "name": "left", "id": "p1m3", "path": "<Keyboard>/a", "action": "Move", "groups": "Keyboard_P1", "isPartOfComposite": true },
+                { "name": "right", "id": "p1m4", "path": "<Keyboard>/d", "action": "Move", "groups": "Keyboard_P1", "isPartOfComposite": true },
+                { "name": "", "id": "p1d1", "path": "<Keyboard>/space", "action": "Dash", "groups": "Keyboard_P1" },
+                { "name": "", "id": "p1i1", "path": "<Keyboard>/e", "action": "Interact", "groups": "Keyboard_P1" },
+                { "name": "", "id": "p1p1", "path": "<Keyboard>/escape", "action": "Pause", "groups": "Keyboard_P1" },
+
+                { "name": "IJKL_P2", "id": "p2m0", "path": "2DVector", "action": "Move", "isComposite": true, "isPartOfComposite": false },
+                { "name": "up", "id": "p2m1", "path": "<Keyboard>/i", "action": "Move", "groups": "Keyboard_P2", "isPartOfComposite": true },
+                { "name": "down", "id": "p2m2", "path": "<Keyboard>/k", "action": "Move", "groups": "Keyboard_P2", "isPartOfComposite": true },
+                { "name": "left", "id": "p2m3", "path": "<Keyboard>/j", "action": "Move", "groups": "Keyboard_P2", "isPartOfComposite": true },
+                { "name": "right", "id": "p2m4", "path": "<Keyboard>/l", "action": "Move", "groups": "Keyboard_P2", "isPartOfComposite": true },
+                { "name": "", "id": "p2d1", "path": "<Keyboard>/rightShift", "action": "Dash", "groups": "Keyboard_P2" },
+                { "name": "", "id": "p2d2", "path": "<Keyboard>/enter", "action": "Dash", "groups": "Keyboard_P2" },
+                { "name": "", "id": "p2i1", "path": "<Keyboard>/o", "action": "Interact", "groups": "Keyboard_P2" },
+                { "name": "", "id": "p2i2", "path": "<Keyboard>/u", "action": "Interact", "groups": "Keyboard_P2" },
+                { "name": "", "id": "p2p1", "path": "<Keyboard>/backspace", "action": "Pause", "groups": "Keyboard_P2" },
+
+                { "name": "", "id": "gp01", "path": "<Gamepad>/leftStick", "action": "Move", "groups": "Gamepad" },
+                { "name": "", "id": "gp02", "path": "<Gamepad>/dpad", "action": "Move", "groups": "Gamepad" },
+                { "name": "", "id": "gp03", "path": "<Gamepad>/rightStick", "action": "Aim", "groups": "Gamepad" },
+                { "name": "", "id": "gp04", "path": "<Gamepad>/buttonSouth", "action": "Dash", "groups": "Gamepad" },
+                { "name": "", "id": "gp05", "path": "<Gamepad>/rightTrigger", "action": "Dash", "groups": "Gamepad" },
+                { "name": "", "id": "gp06", "path": "<Gamepad>/buttonWest", "action": "Interact", "groups": "Gamepad" },
+                { "name": "", "id": "gp07", "path": "<Gamepad>/start", "action": "Pause", "groups": "Gamepad" }
+            ]
+        },
+        {
+            "name": "UI",
+            "id": "a1b2c3d4-2222-4000-8000-000000000002",
+            "actions": [
+                { "name": "Navigate", "type": "PassThrough", "id": "a1b2c3d4-2222-4000-8000-000000000020", "expectedControlType": "Vector2" },
+                { "name": "Submit", "type": "Button", "id": "a1b2c3d4-2222-4000-8000-000000000021", "expectedControlType": "Button" },
+                { "name": "Cancel", "type": "Button", "id": "a1b2c3d4-2222-4000-8000-000000000022", "expectedControlType": "Button" },
+                { "name": "Point", "type": "PassThrough", "id": "a1b2c3d4-2222-4000-8000-000000000023", "expectedControlType": "Vector2" },
+                { "name": "Click", "type": "PassThrough", "id": "a1b2c3d4-2222-4000-8000-000000000024", "expectedControlType": "Button" },
+                { "name": "DraftSelect1", "type": "Button", "id": "a1b2c3d4-2222-4000-8000-000000000025", "expectedControlType": "Button" },
+                { "name": "DraftSelect2", "type": "Button", "id": "a1b2c3d4-2222-4000-8000-000000000026", "expectedControlType": "Button" },
+                { "name": "DraftSelect3", "type": "Button", "id": "a1b2c3d4-2222-4000-8000-000000000027", "expectedControlType": "Button" },
+                { "name": "DraftReroll", "type": "Button", "id": "a1b2c3d4-2222-4000-8000-000000000028", "expectedControlType": "Button" },
+                { "name": "DraftLock", "type": "Button", "id": "a1b2c3d4-2222-4000-8000-000000000029", "expectedControlType": "Button" },
+                { "name": "DraftBanish", "type": "Button", "id": "a1b2c3d4-2222-4000-8000-000000000030", "expectedControlType": "Button" }
+            ],
+            "bindings": [
+                { "name": "", "id": "u001", "path": "<Gamepad>/leftStick", "action": "Navigate", "groups": "Gamepad" },
+                { "name": "", "id": "u002", "path": "<Gamepad>/dpad", "action": "Navigate", "groups": "Gamepad" },
+                { "name": "Nav_P1", "id": "u003", "path": "2DVector", "action": "Navigate", "isComposite": true, "isPartOfComposite": false },
+                { "name": "up", "id": "u004", "path": "<Keyboard>/w", "action": "Navigate", "groups": "Keyboard_P1", "isPartOfComposite": true },
+                { "name": "down", "id": "u005", "path": "<Keyboard>/s", "action": "Navigate", "groups": "Keyboard_P1", "isPartOfComposite": true },
+                { "name": "left", "id": "u006", "path": "<Keyboard>/a", "action": "Navigate", "groups": "Keyboard_P1", "isPartOfComposite": true },
+                { "name": "right", "id": "u007", "path": "<Keyboard>/d", "action": "Navigate", "groups": "Keyboard_P1", "isPartOfComposite": true },
+                { "name": "Nav_P2", "id": "u008", "path": "2DVector", "action": "Navigate", "isComposite": true, "isPartOfComposite": false },
+                { "name": "up", "id": "u009", "path": "<Keyboard>/i", "action": "Navigate", "groups": "Keyboard_P2", "isPartOfComposite": true },
+                { "name": "down", "id": "u010", "path": "<Keyboard>/k", "action": "Navigate", "groups": "Keyboard_P2", "isPartOfComposite": true },
+                { "name": "left", "id": "u011", "path": "<Keyboard>/j", "action": "Navigate", "groups": "Keyboard_P2", "isPartOfComposite": true },
+                { "name": "right", "id": "u012", "path": "<Keyboard>/l", "action": "Navigate", "groups": "Keyboard_P2", "isPartOfComposite": true },
+
+                { "name": "", "id": "u013", "path": "<Gamepad>/buttonSouth", "action": "Submit", "groups": "Gamepad" },
+                { "name": "", "id": "u014", "path": "<Keyboard>/space", "action": "Submit", "groups": "Keyboard_P1" },
+                { "name": "", "id": "u015", "path": "<Keyboard>/enter", "action": "Submit", "groups": "Keyboard_P2" },
+                { "name": "", "id": "u016", "path": "<Gamepad>/buttonEast", "action": "Cancel", "groups": "Gamepad" },
+                { "name": "", "id": "u017", "path": "<Keyboard>/escape", "action": "Cancel", "groups": "Keyboard_P1" },
+                { "name": "", "id": "u018", "path": "<Mouse>/position", "action": "Point", "groups": "Keyboard_P1" },
+                { "name": "", "id": "u019", "path": "<Mouse>/leftButton", "action": "Click", "groups": "Keyboard_P1" },
+
+                { "name": "", "id": "u020", "path": "<Keyboard>/1", "action": "DraftSelect1", "groups": "Keyboard_P1" },
+                { "name": "", "id": "u021", "path": "<Keyboard>/2", "action": "DraftSelect2", "groups": "Keyboard_P1" },
+                { "name": "", "id": "u022", "path": "<Keyboard>/3", "action": "DraftSelect3", "groups": "Keyboard_P1" },
+                { "name": "", "id": "u023", "path": "<Keyboard>/r", "action": "DraftReroll", "groups": "Keyboard_P1" },
+                { "name": "", "id": "u024", "path": "<Keyboard>/t", "action": "DraftLock", "groups": "Keyboard_P1" },
+                { "name": "", "id": "u025", "path": "<Keyboard>/b", "action": "DraftBanish", "groups": "Keyboard_P1" },
+
+                { "name": "", "id": "u026", "path": "<Keyboard>/7", "action": "DraftSelect1", "groups": "Keyboard_P2" },
+                { "name": "", "id": "u027", "path": "<Keyboard>/8", "action": "DraftSelect2", "groups": "Keyboard_P2" },
+                { "name": "", "id": "u028", "path": "<Keyboard>/9", "action": "DraftSelect3", "groups": "Keyboard_P2" },
+                { "name": "", "id": "u029", "path": "<Keyboard>/p", "action": "DraftReroll", "groups": "Keyboard_P2" },
+                { "name": "", "id": "u030", "path": "<Keyboard>/leftBracket", "action": "DraftLock", "groups": "Keyboard_P2" },
+                { "name": "", "id": "u031", "path": "<Keyboard>/rightBracket", "action": "DraftBanish", "groups": "Keyboard_P2" },
+
+                { "name": "", "id": "u032", "path": "<Gamepad>/leftShoulder", "action": "DraftReroll", "groups": "Gamepad" },
+                { "name": "", "id": "u033", "path": "<Gamepad>/rightShoulder", "action": "DraftLock", "groups": "Gamepad" },
+                { "name": "", "id": "u034", "path": "<Gamepad>/buttonNorth", "action": "DraftBanish", "groups": "Gamepad" }
+            ]
+        }
+    ],
+    "controlSchemes": [
+        {
+            "name": "Keyboard_P1",
+            "bindingGroup": "Keyboard_P1",
+            "devices": [
+                { "devicePath": "<Keyboard>", "isOptional": false },
+                { "devicePath": "<Mouse>", "isOptional": true }
+            ]
+        },
+        {
+            "name": "Keyboard_P2",
+            "bindingGroup": "Keyboard_P2",
+            "devices": [
+                { "devicePath": "<Keyboard>", "isOptional": false }
+            ]
+        },
+        {
+            "name": "Gamepad",
+            "bindingGroup": "Gamepad",
+            "devices": [
+                { "devicePath": "<Gamepad>", "isOptional": false }
+            ]
+        }
+    ]
+}

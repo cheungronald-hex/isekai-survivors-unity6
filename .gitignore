@@ -1,0 +1,14 @@
+# Ignore non-project home files and archives
+.android/
+.bash_logout
+.bashrc
+.cache/
+.config/
+.gemini/
+.gradle/
+.local/
+.profile
+*.zip
+*.log
+.DS_Store
+Thumbs.db
