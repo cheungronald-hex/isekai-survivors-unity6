@@ -17,7 +17,7 @@ namespace IsekaiSurvivors.Skills
         [SerializeField] private int maxPierceCount = 3;
         [SerializeField] private LayerMask targetLayers;
 
-        private readonly HashSet<int> _hitIds = new HashSet<int>();
+        private readonly HashSet<Collider> _hitColliders = new HashSet<Collider>();
         private readonly Collider[] _hitBuffer = new Collider[16];
 
         private Vector3 _direction;
@@ -48,7 +48,7 @@ namespace IsekaiSurvivors.Skills
             _canSplit = canSplit;
             _lifetimeRemaining = maxLifetime;
             _remainingPierce = maxPierceCount;
-            _hitIds.Clear();
+            _hitColliders.Clear();
 
             if (_direction.sqrMagnitude > 0.001f)
             {
@@ -72,18 +72,12 @@ namespace IsekaiSurvivors.Skills
             for (int i = 0; i < count; i++)
             {
                 Collider col = _hitBuffer[i];
-                if (col == null)
+                if (col == null || _hitColliders.Contains(col))
                 {
                     continue;
                 }
 
-                int id = col.GetInstanceID();
-                if (_hitIds.Contains(id))
-                {
-                    continue;
-                }
-
-                _hitIds.Add(id);
+                _hitColliders.Add(col);
 
                 // Synergy check: Fire projectile hitting a Blight Totem triggers Thermal Blast
                 if (col.TryGetComponent<BlightTotemEntity>(out var totem))
@@ -137,12 +131,12 @@ namespace IsekaiSurvivors.Skills
 
         public void OnSpawnFromPool()
         {
-            _hitIds.Clear();
+            _hitColliders.Clear();
         }
 
         public void OnReturnToPool()
         {
-            _hitIds.Clear();
+            _hitColliders.Clear();
             _owner = null;
         }
     }

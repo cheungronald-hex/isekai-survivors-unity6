@@ -18,7 +18,7 @@ namespace IsekaiSurvivors.Skills
         [SerializeField] private int defaultChainCount = 3;
 
         private readonly Collider[] _searchBuffer = new Collider[48];
-        private readonly HashSet<int> _visitedIds = new HashSet<int>();
+        private readonly HashSet<Transform> _visitedTargets = new HashSet<Transform>();
 
         public string SkillId => Id;
 
@@ -92,7 +92,7 @@ namespace IsekaiSurvivors.Skills
             float shockDuration,
             GameObject source)
         {
-            _visitedIds.Clear();
+            _visitedTargets.Clear();
             Vector3 currentPoint = startPoint;
             Transform nextTarget = initialTarget;
 
@@ -108,7 +108,7 @@ namespace IsekaiSurvivors.Skills
                     break;
                 }
 
-                _visitedIds.Add(nextTarget.GetInstanceID());
+                _visitedTargets.Add(nextTarget);
 
                 if (nextTarget.TryGetComponent<IDamageable>(out var damageable) && damageable.IsAlive)
                 {
@@ -144,7 +144,7 @@ namespace IsekaiSurvivors.Skills
             for (int i = 0; i < count; i++)
             {
                 Collider col = _searchBuffer[i];
-                if (col == null || _visitedIds.Contains(col.transform.GetInstanceID()))
+                if (col == null || _visitedTargets.Contains(col.transform))
                 {
                     continue;
                 }

@@ -27,9 +27,9 @@ namespace IsekaiSurvivors.Core
         [SerializeField] private int defaultMaxSize = 512;
         [SerializeField] private bool collectionChecks = false;
 
-        private readonly Dictionary<int, IObjectPool<GameObject>> _pools = new Dictionary<int, IObjectPool<GameObject>>();
-        private readonly Dictionary<int, int> _instanceToPrefabKey = new Dictionary<int, int>();
-        private readonly Dictionary<int, Transform> _poolRoots = new Dictionary<int, Transform>();
+        private readonly Dictionary<GameObject, IObjectPool<GameObject>> _pools = new Dictionary<GameObject, IObjectPool<GameObject>>();
+        private readonly Dictionary<GameObject, GameObject> _instanceToPrefab = new Dictionary<GameObject, GameObject>();
+        private readonly Dictionary<GameObject, Transform> _poolRoots = new Dictionary<GameObject, Transform>();
 
         private void Awake()
         {
@@ -115,8 +115,7 @@ namespace IsekaiSurvivors.Core
                 return;
             }
 
-            int instanceId = instance.GetInstanceID();
-            if (!_instanceToPrefabKey.TryGetValue(instanceId, out int prefabKey) ||
+            if (!_instanceToPrefab.TryGetValue(instance, out GameObject prefabKey) ||
                 !_pools.TryGetValue(prefabKey, out IObjectPool<GameObject> pool))
             {
                 Destroy(instance);
@@ -138,22 +137,21 @@ namespace IsekaiSurvivors.Core
 
         private IObjectPool<GameObject> GetOrCreatePool(GameObject prefab, int capacity, int maxSize)
         {
-            int key = prefab.GetInstanceID();
-            if (_pools.TryGetValue(key, out IObjectPool<GameObject> existing))
+            if (_pools.TryGetValue(prefab, out IObjectPool<GameObject> existing))
             {
                 return existing;
             }
 
             var rootObj = new GameObject($"Pool_{prefab.name}");
             rootObj.transform.SetParent(transform, false);
-            _poolRoots[key] = rootObj.transform;
+            _poolRoots[prefab] = rootObj.transform;
 
             IObjectPool<GameObject> created = new ObjectPool<GameObject>(
                 createFunc: () =>
                 {
                     GameObject obj = Instantiate(prefab, rootObj.transform);
                     obj.SetActive(false);
-                    _instanceToPrefabKey[obj.GetInstanceID()] = key;
+                    _instanceToPrefab[obj] = prefab;
                     return obj;
                 },
                 actionOnGet: obj => obj.SetActive(true),
@@ -162,7 +160,7 @@ namespace IsekaiSurvivors.Core
                 {
                     if (obj != null)
                     {
-                        _instanceToPrefabKey.Remove(obj.GetInstanceID());
+                        _instanceToPrefab.Remove(obj);
                         Destroy(obj);
                     }
                 },
@@ -171,7 +169,7 @@ namespace IsekaiSurvivors.Core
                 maxSize: maxSize
             );
 
-            _pools[key] = created;
+            _pools[prefab] = created;
             return created;
         }
     }
