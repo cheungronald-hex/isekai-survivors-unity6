@@ -214,22 +214,34 @@ namespace IsekaiSurvivors.Editor
             cc.height = 1.7f;
             cc.radius = 0.4f;
 
-            // Visible semi-chibi cel-shaded visual proxy (replaced automatically when you drop rigged FBX)
-            var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            body.name = "Visual_Body";
-            body.transform.SetParent(go.transform, false);
-            body.transform.localPosition = new Vector3(0f, 0.72f, 0f);
-            body.transform.localScale = new Vector3(0.65f, 0.65f, 0.65f);
-            Object.DestroyImmediate(body.GetComponent<Collider>());
-            ApplyColorMaterial(body, outfitColor);
+            // Instantiate the real rigged & animated semi-chibi Hero FBX (with capsule fallback)
+            GameObject fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Art/Characters/Hero_ArcaneSpellblade_Animated.fbx");
+            if (fbxAsset != null)
+            {
+                GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(fbxAsset);
+                visual.name = "HeroModel_Animated";
+                visual.transform.SetParent(go.transform, false);
+                visual.transform.localPosition = Vector3.zero;
+                visual.transform.localRotation = Quaternion.identity;
+            }
+            else
+            {
+                var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                body.name = "Visual_Body";
+                body.transform.SetParent(go.transform, false);
+                body.transform.localPosition = new Vector3(0f, 0.72f, 0f);
+                body.transform.localScale = new Vector3(0.65f, 0.65f, 0.65f);
+                Object.DestroyImmediate(body.GetComponent<Collider>());
+                ApplyColorMaterial(body, outfitColor);
 
-            var head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            head.name = "Visual_ChibiHead";
-            head.transform.SetParent(go.transform, false);
-            head.transform.localPosition = new Vector3(0f, 1.45f, 0f);
-            head.transform.localScale = new Vector3(0.55f, 0.55f, 0.55f);
-            Object.DestroyImmediate(head.GetComponent<Collider>());
-            ApplyColorMaterial(head, new Color(0.98f, 0.85f, 0.78f));
+                var head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                head.name = "Visual_ChibiHead";
+                head.transform.SetParent(go.transform, false);
+                head.transform.localPosition = new Vector3(0f, 1.45f, 0f);
+                head.transform.localScale = new Vector3(0.55f, 0.55f, 0.55f);
+                Object.DestroyImmediate(head.GetComponent<Collider>());
+                ApplyColorMaterial(head, new Color(0.98f, 0.85f, 0.78f));
+            }
 
             go.AddComponent<PlayerController>();
             go.AddComponent<HealthComponent>();

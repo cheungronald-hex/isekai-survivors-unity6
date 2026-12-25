@@ -107,21 +107,44 @@ namespace IsekaiSurvivors.Editor
             return count;
         }
 
+        private static AnimationClip FindEmbeddedFbxClip(string setName, string clipKeyword)
+        {
+            string fbxPath = $"Assets/_Game/Art/Characters/{setName}_Animated.fbx";
+            Object[] subAssets = AssetDatabase.LoadAllAssetsAtPath(fbxPath);
+            if (subAssets == null) return null;
+
+            for (int i = 0; i < subAssets.Length; i++)
+            {
+                if (subAssets[i] is AnimationClip clip && !clip.name.StartsWith("__preview__"))
+                {
+                    if (clip.name.IndexOf(clipKeyword, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return clip;
+                    }
+                }
+            }
+
+            return null;
+        }
+
         private static AnimatorController BuildAnimationSetAndController(string setName)
         {
             string folder = $"{AnimOutputRoot}/{setName}";
             if (!Directory.Exists(folder)) Directory.CreateDirectory(folder);
 
-            AnimationClip idle = CreateOrLoadProceduralClip($"{folder}/{setName}_Idle.anim", loop: true, duration: 1.2f, bobY: 0.04f, tiltZ: 1.5f, scaleZ: 1.0f);
-            AnimationClip run = CreateOrLoadProceduralClip($"{folder}/{setName}_Run.anim", loop: true, duration: 0.45f, bobY: 0.12f, tiltZ: 5.5f, scaleZ: 1.04f);
-            AnimationClip dash = CreateOrLoadProceduralClip($"{folder}/{setName}_Dash.anim", loop: false, duration: 0.22f, bobY: 0.06f, tiltZ: 0f, scaleZ: 1.25f);
-            AnimationClip attack = CreateOrLoadProceduralClip($"{folder}/{setName}_Attack.anim", loop: false, duration: 0.30f, bobY: 0.08f, tiltZ: -8f, scaleZ: 1.15f);
-            AnimationClip hit = CreateOrLoadProceduralClip($"{folder}/{setName}_HitReact.anim", loop: false, duration: 0.20f, bobY: -0.05f, tiltZ: 10f, scaleZ: 0.90f);
-            AnimationClip death = CreateOrLoadDeathClip($"{folder}/{setName}_Death.anim");
+            // Prefer full skeletal clips embedded in *_Animated.fbx; fall back to procedural clips if none exist
+            AnimationClip idle = FindEmbeddedFbxClip(setName, "Idle") ?? CreateOrLoadProceduralClip($"{folder}/{setName}_Idle.anim", loop: true, duration: 1.2f, bobY: 0.04f, tiltZ: 1.5f, scaleZ: 1.0f);
+            AnimationClip run = FindEmbeddedFbxClip(setName, "Run") ?? CreateOrLoadProceduralClip($"{folder}/{setName}_Run.anim", loop: true, duration: 0.45f, bobY: 0.12f, tiltZ: 5.5f, scaleZ: 1.04f);
+            AnimationClip dash = FindEmbeddedFbxClip(setName, "Dash") ?? CreateOrLoadProceduralClip($"{folder}/{setName}_Dash.anim", loop: false, duration: 0.22f, bobY: 0.06f, tiltZ: 0f, scaleZ: 1.25f);
+            AnimationClip attack = FindEmbeddedFbxClip(setName, "Attack") ?? CreateOrLoadProceduralClip($"{folder}/{setName}_Attack.anim", loop: false, duration: 0.30f, bobY: 0.08f, tiltZ: -8f, scaleZ: 1.15f);
+            AnimationClip hit = FindEmbeddedFbxClip(setName, "Hit") ?? CreateOrLoadProceduralClip($"{folder}/{setName}_HitReact.anim", loop: false, duration: 0.20f, bobY: -0.05f, tiltZ: 10f, scaleZ: 0.90f);
+            AnimationClip death = FindEmbeddedFbxClip(setName, "Death") ?? CreateOrLoadDeathClip($"{folder}/{setName}_Death.anim");
 
             string ctrlPath = $"{folder}/{setName}_Controller.controller";
-            AnimatorController existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(ctrlPath);
-            if (existing != null) return existing;
+            if (AssetDatabase.LoadAssetAtPath<AnimatorController>(ctrlPath) != null)
+            {
+                AssetDatabase.DeleteAsset(ctrlPath);
+            }
 
             AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(ctrlPath);
             controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
@@ -268,7 +291,7 @@ namespace IsekaiSurvivors.Editor
         private static void BindAnimator(GameObject go, AnimatorController controller)
         {
             if (go == null || controller == null) return;
-            Animator anim = go.GetComponent<Animator>();
+            Animator anim = go.GetComponentInChildren<Animator>(true);
             if (anim == null) anim = go.AddComponent<Animator>();
             anim.runtimeAnimatorController = controller;
             anim.applyRootMotion = false;

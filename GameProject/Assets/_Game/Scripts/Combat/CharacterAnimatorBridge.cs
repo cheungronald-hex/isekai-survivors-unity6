@@ -11,7 +11,6 @@ namespace IsekaiSurvivors.Combat
     /// Stage Boss, and Spirit Familiars.
     /// Drives Speed, IsDashing, IsDowned, Attack, Hit, and Dead parameters from live gameplay events.
     /// </summary>
-    [RequireComponent(typeof(Animator))]
     public sealed class CharacterAnimatorBridge : MonoBehaviour
     {
         public static readonly int SpeedHash = Animator.StringToHash("Speed");
@@ -34,7 +33,7 @@ namespace IsekaiSurvivors.Combat
 
         private void Awake()
         {
-            if (targetAnimator == null) targetAnimator = GetComponent<Animator>();
+            if (targetAnimator == null) targetAnimator = GetComponentInChildren<Animator>(true);
             _playerController = GetComponent<PlayerController>();
             _health = GetComponent<HealthComponent>();
             _reviveZone = GetComponent<CoopReviveZone>();
