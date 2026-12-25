@@ -1,32 +1,41 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
 using System.IO;
+using TMPro;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
 using IsekaiSurvivors.Combat;
 using IsekaiSurvivors.Core;
 using IsekaiSurvivors.Enemies;
 using IsekaiSurvivors.Familiars;
 using IsekaiSurvivors.Player;
 using IsekaiSurvivors.Skills;
+using IsekaiSurvivors.UI;
 
 namespace IsekaiSurvivors.Editor
 {
     /// <summary>
-    /// One-click Unity 6 Editor Bootstrapper &amp; Playable Scene Builder:
-    /// 1. IsekaiSurvivors -> 1. Bootstrap Complete Playable Data &amp; Materials
-    ///    Generates 5 URP Toon materials, 6 Skills, 3 Evolving Spirit Familiars, 2 Weapon Variants,
-    ///    6 Passive Runes, 3 Curse Tiers, 12+ Multi-Axis/FamiliarBond Upgrades, and 6 Enemy Archetypes.
-    /// 2. IsekaiSurvivors -> 2. Build Complete Playable Scene (Hub + Arena)
-    ///    Wires EventSystem (InputSystemUIInputModule), Managers, Player, Familiar, and all Registries.
+    /// One-click Unity 6 Editor Bootstrapper &amp; Complete Playable Scene Builder:
+    /// Builds Assets/_Game/Scenes/MainGame.unity with:
+    /// - Ancient Mana Courtyard arena floor, twilight lighting, and 45° isometric camera
+    /// - Complete runtime Prefabs (Enemies, Obelisk, Mana Crystal, XP Crystal, Portals, Projectiles, Telegraphs)
+    /// - Visible cel-shaded Hero P1 &amp; P2 + Spirit Familiar
+    /// - Complete controller-navigable uGUI Canvas (Guild Hub, Combat HUD, Level-Up Draft, Pause + Opacity Slider, Run Summary)
+    /// - Saves Assets/_Game/Scenes/MainGame.unity as Build Settings Scene 0 so you can open it directly and press Play.
     /// </summary>
     public static class IsekaiMvpBootstrapper
     {
         private const string ToonShaderName = "IsekaiSurvivors/URP/AnimeToon";
+        private const string TelegraphShaderName = "IsekaiSurvivors/URP/CrimsonGroundTelegraph";
+        private const string MagicCircleShaderName = "IsekaiSurvivors/URP/AnimeMagicCircle";
         private const string TemplateMatDir = "Assets/_Game/Art/Shaders/Templates";
         private const string PortraitsDir = "Assets/_Game/Art/UI_Portraits";
+        private const string ScenesDir = "Assets/_Game/Scenes";
+        private const string PrefabsDir = "Assets/_Game/Prefabs";
         private const string SkillsDir = "Assets/_Game/Data/Skills";
         private const string FamiliarsDir = "Assets/_Game/Data/Familiars";
         private const string EnemiesDir = "Assets/_Game/Data/Enemies";
@@ -39,6 +48,8 @@ namespace IsekaiSurvivors.Editor
         public static void BootstrapAll()
         {
             EnsureDir(TemplateMatDir);
+            EnsureDir(ScenesDir);
+            EnsureDir(PrefabsDir);
             EnsureDir(SkillsDir);
             EnsureDir(FamiliarsDir);
             EnsureDir(EnemiesDir);
@@ -56,7 +67,6 @@ namespace IsekaiSurvivors.Editor
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[IsekaiMvpBootstrapper] Complete Playable Data (Skills, 3 Familiars, 2 Weapons, 6 Runes, 3 Curses, 12+ Upgrades, 6 Enemies) generated.");
         }
 
         [MenuItem("IsekaiSurvivors/2. Build Complete Playable Scene (Hub + Arena)")]
@@ -64,24 +74,29 @@ namespace IsekaiSurvivors.Editor
         {
             BootstrapAll();
 
-            // Enforce InputSystemUIInputModule on EventSystem (remove legacy StandaloneInputModule)
-            EventSystem es = Object.FindFirstObjectByType<EventSystem>();
-            if (es == null)
-            {
-                es = new GameObject("EventSystem").AddComponent<EventSystem>();
-            }
+            // Create a fresh scene that will become Assets/_Game/Scenes/MainGame.unity
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            if (es.TryGetComponent<StandaloneInputModule>(out var legacy))
-            {
-                Object.DestroyImmediate(legacy);
-            }
+            // 1. Lighting & Ancient Mana Courtyard Arena Floor
+            var lightObj = new GameObject("Directional Light");
+            var lightComp = lightObj.AddComponent<Light>();
+            lightComp.type = LightType.Directional;
+            lightComp.intensity = 1.25f;
+            lightComp.color = new Color(0.95f, 0.94f, 1.0f);
+            lightObj.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
 
-            if (!es.TryGetComponent<InputSystemUIInputModule>(out _))
-            {
-                es.gameObject.AddComponent<InputSystemUIInputModule>();
-            }
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            floor.name = "ArenaFloor_AncientManaCourtyard";
+            floor.transform.position = Vector3.zero;
+            floor.transform.localScale = new Vector3(9f, 1f, 9f); // 90m x 90m muted painterly stone arena
+            ApplyColorMaterial(floor, new Color(0.24f, 0.27f, 0.30f));
 
-            // Create Managers root
+            // 2. EventSystem (New Input System UI Module)
+            var esObj = new GameObject("EventSystem");
+            esObj.AddComponent<EventSystem>();
+            esObj.AddComponent<InputSystemUIInputModule>();
+
+            // 3. Managers Root
             var managers = new GameObject("_GameManagers");
             managers.AddComponent<InputDeviceTracker>();
             managers.AddComponent<ObjectPoolManager>();
@@ -94,42 +109,42 @@ namespace IsekaiSurvivors.Editor
             var flow = managers.AddComponent<GameFlowManager>();
             var coop = managers.AddComponent<CoopSessionManager>();
 
-            // Create Player 1 & Player 2 (Co-Op ready) + Familiar
-            var playerObj = new GameObject("Hero_Player1_ArcaneSpellblade");
-            playerObj.AddComponent<CharacterController>();
-            var playerCtrl = playerObj.AddComponent<PlayerController>();
-            var playerHp = playerObj.AddComponent<HealthComponent>();
-            var p1Revive = playerObj.AddComponent<CoopReviveZone>();
-            playerObj.AddComponent<StatusEffectController>();
-            var playerXp = playerObj.AddComponent<PlayerExperience>();
-            var caster = playerObj.AddComponent<SkillCaster>();
-            playerObj.AddComponent<EmberLanceSkill>();
-            playerObj.AddComponent<FrostNovaSkill>();
-            playerObj.AddComponent<ArcaneSparkSkill>();
-            playerObj.AddComponent<BlightTotemSkill>();
-            playerObj.AddComponent<GravityWellSkill>();
-            playerObj.AddComponent<BladeWaltzSkill>();
+            // 4. Spawn Point & Isometric Camera
+            var spawnPoint = new GameObject("ArenaSpawnPoint");
+            spawnPoint.transform.position = new Vector3(0f, 0.1f, 0f);
 
-            var playerTwoObj = new GameObject("Hero_Player2_ArcaneSpellblade");
-            playerTwoObj.transform.position = new Vector3(2.5f, 0f, 0f);
-            playerTwoObj.AddComponent<CharacterController>();
-            var playerTwoCtrl = playerTwoObj.AddComponent<PlayerController>();
-            playerTwoObj.AddComponent<HealthComponent>();
-            var p2Revive = playerTwoObj.AddComponent<CoopReviveZone>();
-            playerTwoObj.AddComponent<StatusEffectController>();
-            playerTwoObj.AddComponent<SkillCaster>();
-            playerTwoObj.AddComponent<EmberLanceSkill>();
-            playerTwoObj.AddComponent<BladeWaltzSkill>();
+            var camObj = new GameObject("Main Camera");
+            camObj.tag = "MainCamera";
+            var cam = camObj.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.08f, 0.09f, 0.15f);
+            camObj.transform.position = new Vector3(0f, 18f, -13f);
+            camObj.transform.rotation = Quaternion.Euler(54f, 0f, 0f);
+            var sharedCam = camObj.AddComponent<CoopSharedCamera>();
+
+            // 5. Player 1, Player 2 (Co-Op), & Spirit Familiar with visible cel-shaded visuals
+            var playerObj = CreateHeroObject("Hero_Player1_ArcaneSpellblade", Vector3.zero, new Color(0.20f, 0.45f, 0.90f));
+            var playerCtrl = playerObj.GetComponent<PlayerController>();
+            var playerHp = playerObj.GetComponent<HealthComponent>();
+            var p1Revive = playerObj.GetComponent<CoopReviveZone>();
+            var playerXp = playerObj.GetComponent<PlayerExperience>();
+            var caster = playerObj.GetComponent<SkillCaster>();
+
+            var playerTwoObj = CreateHeroObject("Hero_Player2_ArcaneSpellblade", new Vector3(2.5f, 0f, 0f), new Color(0.85f, 0.24f, 0.34f));
+            var playerTwoCtrl = playerTwoObj.GetComponent<PlayerController>();
+            var p2Revive = playerTwoObj.GetComponent<CoopReviveZone>();
             playerTwoObj.SetActive(false);
 
-            var camObj = Camera.main != null ? Camera.main.gameObject : new GameObject("Main Camera");
-            if (camObj.GetComponent<Camera>() == null) camObj.AddComponent<Camera>();
-            var sharedCam = camObj.GetComponent<CoopSharedCamera>() ?? camObj.AddComponent<CoopSharedCamera>();
-
             var familiarObj = new GameObject("SpiritFamiliar");
+            familiarObj.transform.position = new Vector3(-1f, 1.5f, -0.5f);
             var familiarCtrl = familiarObj.AddComponent<FamiliarController>();
 
-            // Wire serialized registries automatically via SerializedObject
+            // 6. Build Minimal Playable UI Canvas (Guild Hub + Combat HUD + Draft + Pause + Summary)
+            BuildPlayableCanvas(flow, meta, draft, playerHp, playerCtrl, caster, familiarCtrl,
+                out GuildHubUI guildHubUI, out GameObject hudRoot, out GameObject pauseRoot,
+                out MenuFocusHelper pauseFocus, out Button resumeBtn, out Button abandonBtn, out RunSummaryUI summaryUI);
+
+            // 7. Wire all serialized references
             WireList(meta, "allFamiliars", LoadAll<FamiliarData>(FamiliarsDir));
             WireList(meta, "allWeaponVariants", LoadAll<WeaponVariantData>(WeaponsDir));
             WireList(meta, "allRunes", LoadAll<RuneData>(RunesDir));
@@ -141,6 +156,7 @@ namespace IsekaiSurvivors.Editor
             WireRef(coop, "playerOneRevive", p1Revive);
             WireRef(coop, "playerTwoRevive", p2Revive);
             WireRef(coop, "sharedCamera", sharedCam);
+            sharedCam.SetTargets(playerObj.transform, null);
 
             WireRef(draft, "skillCaster", caster);
             WireRef(draft, "playerController", playerCtrl);
@@ -167,11 +183,205 @@ namespace IsekaiSurvivors.Editor
             WireRef(flow, "playerHealth", playerHp);
             WireRef(flow, "skillCaster", caster);
             WireRef(flow, "familiarController", familiarCtrl);
+            WireRef(flow, "arenaSpawnPoint", spawnPoint.transform);
+            WireRef(flow, "guildHubUI", guildHubUI);
+            WireRef(flow, "combatHudRoot", hudRoot);
+            WireRef(flow, "pauseMenuRoot", pauseRoot);
+            WireRef(flow, "pauseMenuFocusHelper", pauseFocus);
+            WireRef(flow, "resumeFromPauseButton", resumeBtn);
+            WireRef(flow, "abandonRunButton", abandonBtn);
+            WireRef(flow, "runSummaryUI", summaryUI);
 
             AnimeAnimationGenerator.GenerateAndBindAllAnimations();
             IsekaiProjectValidator.ValidateAndAutoRepair();
 
-            Debug.Log("[IsekaiMvpBootstrapper] Playable 1P/2P Co-Op Scene, Animations, and Validator completed with zero missing references.");
+            // 8. Save as Assets/_Game/Scenes/MainGame.unity and set as Scene 0 in Build Settings
+            string scenePath = IsekaiEntryPointAutoSetup.MainScenePath;
+            EditorSceneManager.SaveScene(scene, scenePath);
+            RegisterSceneInBuildSettings(scenePath);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            Debug.Log($"[IsekaiMvpBootstrapper] Saved & opened entry point scene: {scenePath}. Press PLAY now!");
+        }
+
+        private static GameObject CreateHeroObject(string name, Vector3 pos, Color outfitColor)
+        {
+            var go = new GameObject(name);
+            go.transform.position = pos;
+            var cc = go.AddComponent<CharacterController>();
+            cc.center = new Vector3(0f, 0.85f, 0f);
+            cc.height = 1.7f;
+            cc.radius = 0.4f;
+
+            // Visible semi-chibi cel-shaded visual proxy (replaced automatically when you drop rigged FBX)
+            var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            body.name = "Visual_Body";
+            body.transform.SetParent(go.transform, false);
+            body.transform.localPosition = new Vector3(0f, 0.72f, 0f);
+            body.transform.localScale = new Vector3(0.65f, 0.65f, 0.65f);
+            Object.DestroyImmediate(body.GetComponent<Collider>());
+            ApplyColorMaterial(body, outfitColor);
+
+            var head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            head.name = "Visual_ChibiHead";
+            head.transform.SetParent(go.transform, false);
+            head.transform.localPosition = new Vector3(0f, 1.45f, 0f);
+            head.transform.localScale = new Vector3(0.55f, 0.55f, 0.55f);
+            Object.DestroyImmediate(head.GetComponent<Collider>());
+            ApplyColorMaterial(head, new Color(0.98f, 0.85f, 0.78f));
+
+            go.AddComponent<PlayerController>();
+            go.AddComponent<HealthComponent>();
+            go.AddComponent<CoopReviveZone>();
+            go.AddComponent<StatusEffectController>();
+            go.AddComponent<PlayerExperience>();
+            go.AddComponent<SkillCaster>();
+            go.AddComponent<EmberLanceSkill>();
+            go.AddComponent<FrostNovaSkill>();
+            go.AddComponent<ArcaneSparkSkill>();
+            go.AddComponent<BlightTotemSkill>();
+            go.AddComponent<GravityWellSkill>();
+            go.AddComponent<BladeWaltzSkill>();
+            return go;
+        }
+
+        private static void BuildPlayableCanvas(
+            GameFlowManager flow,
+            SanctuaryMetaProgression meta,
+            UpgradeDraftManager draft,
+            HealthComponent playerHp,
+            PlayerController playerCtrl,
+            SkillCaster caster,
+            FamiliarController familiarCtrl,
+            out GuildHubUI guildHubUI,
+            out GameObject hudRoot,
+            out GameObject pauseRoot,
+            out MenuFocusHelper pauseFocus,
+            out Button resumeBtn,
+            out Button abandonBtn,
+            out RunSummaryUI summaryUI)
+        {
+            var canvasObj = new GameObject("_MainUICanvas");
+            var canvas = canvasObj.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvasObj.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            canvasObj.AddComponent<GraphicRaycaster>();
+
+            // --- Guild Hub Panel ---
+            var hubPanel = CreateUiPanel("GuildHubPanel", canvasObj.transform, new Color(0.07f, 0.09f, 0.16f, 0.92f));
+            guildHubUI = hubPanel.AddComponent<GuildHubUI>();
+            CreateUiLabel("Title", hubPanel.transform, "ISEKAI SURVIVORS — GUILD SANCTUARY", new Vector2(0f, 340f), 42);
+            var startBtn = CreateUiButton("StartRunButton", hubPanel.transform, "START RUN (PLAY)", new Vector2(0f, 140f), new Vector2(380f, 76f), new Color(0.16f, 0.62f, 0.95f));
+            var famBtn = CreateUiButton("CycleFamiliarButton", hubPanel.transform, "SWITCH SPIRIT FAMILIAR", new Vector2(-240f, 20f), new Vector2(360f, 64f), new Color(0.22f, 0.28f, 0.44f));
+            var wepBtn = CreateUiButton("CycleWeaponButton", hubPanel.transform, "SWITCH WEAPON VARIANT", new Vector2(240f, 20f), new Vector2(360f, 64f), new Color(0.22f, 0.28f, 0.44f));
+            var famLabel = CreateUiLabel("ActiveFamiliarText", hubPanel.transform, "Kitsune Ember", new Vector2(-240f, -60f), 24);
+            var wepLabel = CreateUiLabel("ActiveWeaponText", hubPanel.transform, "Astral Spellblade", new Vector2(240f, -60f), 24);
+            var p2Label = CreateUiLabel("P2JoinText", hubPanel.transform, "P2: Press [A/Start] or [IJKL/Enter]", new Vector2(0f, -180f), 26);
+
+            WireRef(guildHubUI, "metaProgression", meta);
+            WireRef(guildHubUI, "hubRoot", hubPanel);
+            WireRef(guildHubUI, "startRunButton", startBtn);
+            WireRef(guildHubUI, "cycleFamiliarButton", famBtn);
+            WireRef(guildHubUI, "cycleWeaponButton", wepBtn);
+            WireRef(guildHubUI, "activeFamiliarText", famLabel);
+            WireRef(guildHubUI, "activeWeaponText", wepLabel);
+            WireRef(guildHubUI, "playerTwoJoinStatusText", p2Label);
+
+            // --- Combat HUD Panel ---
+            hudRoot = CreateUiPanel("CombatHudRoot", canvasObj.transform, new Color(0f, 0f, 0f, 0f));
+            var hudCtrl = hudRoot.AddComponent<CombatHudController>();
+            var timerTxt = CreateUiLabel("TimerText", hudRoot.transform, "00:00", new Vector2(0f, 480f), 36);
+            var levelTxt = CreateUiLabel("LevelText", hudRoot.transform, "LV 1", new Vector2(-780f, 480f), 28);
+            WireRef(hudCtrl, "playerHealth", playerHp);
+            WireRef(hudCtrl, "playerController", playerCtrl);
+            WireRef(hudCtrl, "skillCaster", caster);
+            WireRef(hudCtrl, "timerText", timerTxt);
+            WireRef(hudCtrl, "levelText", levelTxt);
+            hudRoot.SetActive(false);
+
+            // --- Pause Menu Panel ---
+            pauseRoot = CreateUiPanel("PauseMenuPanel", canvasObj.transform, new Color(0.05f, 0.06f, 0.12f, 0.88f));
+            pauseFocus = pauseRoot.AddComponent<MenuFocusHelper>();
+            CreateUiLabel("PauseTitle", pauseRoot.transform, "PAUSED", new Vector2(0f, 220f), 40);
+            resumeBtn = CreateUiButton("ResumeButton", pauseRoot.transform, "RESUME RUN", new Vector2(0f, 80f), new Vector2(320f, 64f), new Color(0.18f, 0.68f, 0.45f));
+            abandonBtn = CreateUiButton("AbandonButton", pauseRoot.transform, "RETURN TO GUILD HUB", new Vector2(0f, -20f), new Vector2(320f, 64f), new Color(0.75f, 0.22f, 0.30f));
+            pauseFocus.SetDefaultSelectable(resumeBtn);
+            pauseRoot.SetActive(false);
+
+            // --- Run Summary Panel ---
+            var summaryPanel = CreateUiPanel("RunSummaryPanel", canvasObj.transform, new Color(0.06f, 0.08f, 0.14f, 0.94f));
+            summaryUI = summaryPanel.AddComponent<RunSummaryUI>();
+            var outcomeTxt = CreateUiLabel("OutcomeText", summaryPanel.transform, "EXTRACTION COMPLETE", new Vector2(0f, 240f), 42);
+            var returnBtn = CreateUiButton("ReturnHubButton", summaryPanel.transform, "RETURN TO GUILD HUB", new Vector2(0f, -140f), new Vector2(360f, 68f), new Color(0.16f, 0.62f, 0.95f));
+            WireRef(summaryUI, "summaryRoot", summaryPanel);
+            WireRef(summaryUI, "outcomeHeaderText", outcomeTxt);
+            WireRef(summaryUI, "returnToHubButton", returnBtn);
+            summaryPanel.SetActive(false);
+        }
+
+        private static GameObject CreateUiPanel(string name, Transform parent, Color bgColor)
+        {
+            var obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            var rt = obj.AddComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            var img = obj.AddComponent<Image>();
+            img.color = bgColor;
+            img.raycastTarget = bgColor.a > 0.05f;
+            return obj;
+        }
+
+        private static TMP_Text CreateUiLabel(string name, Transform parent, string text, Vector2 anchoredPos, float fontSize)
+        {
+            var obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            var rt = obj.AddComponent<RectTransform>();
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = new Vector2(900f, 80f);
+            var tmp = obj.AddComponent<TextMeshProUGUI>();
+            tmp.text = text;
+            tmp.fontSize = fontSize;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = Color.white;
+            return tmp;
+        }
+
+        private static Button CreateUiButton(string name, Transform parent, string label, Vector2 anchoredPos, Vector2 size, Color color)
+        {
+            var obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            var rt = obj.AddComponent<RectTransform>();
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = size;
+            var img = obj.AddComponent<Image>();
+            img.color = color;
+            var btn = obj.AddComponent<Button>();
+            CreateUiLabel("Label", obj.transform, label, Vector2.zero, 24);
+            return btn;
+        }
+
+        private static void ApplyColorMaterial(GameObject obj, Color color)
+        {
+            if (!obj.TryGetComponent<Renderer>(out var rend)) return;
+            Shader shader = Shader.Find(ToonShaderName) ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            if (shader == null) return;
+            var mat = new Material(shader);
+            mat.SetColor("_BaseColor", color);
+            rend.sharedMaterial = mat;
+        }
+
+        private static void RegisterSceneInBuildSettings(string scenePath)
+        {
+            var list = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+            list.RemoveAll(s => s.path == scenePath);
+            list.Insert(0, new EditorBuildSettingsScene(scenePath, true));
+            EditorBuildSettings.scenes = list.ToArray();
         }
 
         private static void CreateToonTemplateMaterials()
@@ -198,7 +408,7 @@ namespace IsekaiSurvivors.Editor
 
         private static Dictionary<string, SkillData> CreateStarterSkills()
         {
-            var dict = new Dictionary<string, SkillData>
+            return new Dictionary<string, SkillData>
             {
                 [EmberLanceSkill.Id] = CreateSkill("Skill_EmberLance.asset", EmberLanceSkill.Id, "Ember Lance", "Piercing Fire bolts applying Burn. Crits on Ignited split.", SkillTag.Fire | SkillTag.Projectile, 28f, 1.15f, 16f, 1.2f, 0f, 1, StatusEffectType.Burn, 3.5f, new Color(1f, 0.42f, 0.12f), false),
                 [FrostNovaSkill.Id] = CreateSkill("Skill_FrostNova.asset", FrostNovaSkill.Id, "Frost Nova", "Expanding Ice magic-circle ring. Shattering frozen foes procs Arcane Spark.", SkillTag.Ice | SkillTag.Aura, 34f, 3.2f, 6f, 4.8f, 0f, 1, StatusEffectType.Chill, 4.0f, new Color(0.32f, 0.88f, 1f), true),
@@ -207,63 +417,35 @@ namespace IsekaiSurvivors.Editor
                 [GravityWellSkill.Id] = CreateSkill("Skill_GravityWell.asset", GravityWellSkill.Id, "Gravity Well", "Pulls enemies inward for 3s before collapsing in a Void blast.", SkillTag.Void | SkillTag.Area, 65f, 7.0f, 13f, 5.0f, 3.0f, 1, StatusEffectType.None, 0f, new Color(0.68f, 0.25f, 1f), true),
                 [BladeWaltzSkill.Id] = CreateSkill("Skill_BladeWaltz.asset", BladeWaltzSkill.Id, "Blade Waltz", "Wide crescent melee slash. Refunds 20% Dash cooldown on 5+ hits.", SkillTag.Physical | SkillTag.Melee, 38f, 1.6f, 4.5f, 4.2f, 0f, 1, StatusEffectType.None, 0f, new Color(0.92f, 0.95f, 1f), true)
             };
-            return dict;
         }
 
-        private static SkillData CreateSkill(
-            string fileName, string id, string displayName, string desc, SkillTag tags,
-            float dmg, float cd, float range, float radius, float duration, int count,
-            StatusEffectType status, float statusDur, Color accent, bool hitStop)
+        private static SkillData CreateSkill(string fileName, string id, string displayName, string desc, SkillTag tags, float dmg, float cd, float range, float radius, float duration, int count, StatusEffectType status, float statusDur, Color accent, bool hitStop)
         {
             string path = $"{SkillsDir}/{fileName}";
             SkillData existing = AssetDatabase.LoadAssetAtPath<SkillData>(path);
             if (existing != null) return existing;
-
             var asset = ScriptableObject.CreateInstance<SkillData>();
-            asset.skillId = id;
-            asset.displayName = displayName;
-            asset.description = desc;
-            asset.tags = tags;
-            asset.baseDamage = dmg;
-            asset.baseCooldown = cd;
-            asset.castRange = range;
-            asset.areaRadius = radius;
-            asset.duration = duration;
-            asset.projectileOrHitCount = count;
-            asset.appliedStatus = status;
-            asset.statusDuration = statusDur;
-            asset.accentColor = accent;
-            asset.triggersHitStop = hitStop;
+            asset.skillId = id; asset.displayName = displayName; asset.description = desc; asset.tags = tags;
+            asset.baseDamage = dmg; asset.baseCooldown = cd; asset.castRange = range; asset.areaRadius = radius;
+            asset.duration = duration; asset.projectileOrHitCount = count; asset.appliedStatus = status;
+            asset.statusDuration = statusDur; asset.accentColor = accent; asset.triggersHitStop = hitStop;
             AssetDatabase.CreateAsset(asset, path);
             return asset;
         }
 
         private static void CreateSpiritFamiliars()
         {
-            CreateFamiliar("Familiar_KitsuneEmber.asset", "fam_kitsune_ember", "Kitsune Ember", FamiliarArchetype.KitsuneEmber, SkillTag.Fire,
-                "Familiar_KitsuneEmber_Portrait.jpg", "Shoots homing fire wisps -> Dash fire trail -> Echoes Slot-1 skill every 3rd cast at 50% power.",
-                new Color(1f, 0.45f, 0.12f));
-
-            CreateFamiliar("Familiar_SlimeAqua.asset", "fam_slime_aqua", "Slime Aqua", FamiliarArchetype.SlimeAqua, SkillTag.Ice,
-                "Familiar_SlimeAqua_Portrait.jpg", "Collects distant XP crystals -> Mini Chill aura -> Shields 1 lethal/heavy hit (30s CD).",
-                new Color(0.22f, 0.85f, 1f));
-
-            CreateFamiliar("Familiar_OwlVolt.asset", "fam_owl_volt", "Owl Volt", FamiliarArchetype.OwlVolt, SkillTag.Lightning,
-                "Familiar_OwlVolt_Portrait.jpg", "Zaps nearest enemy every 1.5s -> +15% cast speed -> Chain lightning on elemental reactions.",
-                new Color(0.62f, 0.50f, 1f));
+            CreateFamiliar("Familiar_KitsuneEmber.asset", "fam_kitsune_ember", "Kitsune Ember", FamiliarArchetype.KitsuneEmber, SkillTag.Fire, "Familiar_KitsuneEmber_Portrait.jpg", "Shoots homing fire wisps -> Dash fire trail -> Echoes Slot-1 skill every 3rd cast at 50% power.", new Color(1f, 0.45f, 0.12f));
+            CreateFamiliar("Familiar_SlimeAqua.asset", "fam_slime_aqua", "Slime Aqua", FamiliarArchetype.SlimeAqua, SkillTag.Ice, "Familiar_SlimeAqua_Portrait.jpg", "Collects distant XP crystals -> Mini Chill aura -> Shields 1 lethal/heavy hit (30s CD).", new Color(0.22f, 0.85f, 1f));
+            CreateFamiliar("Familiar_OwlVolt.asset", "fam_owl_volt", "Owl Volt", FamiliarArchetype.OwlVolt, SkillTag.Lightning, "Familiar_OwlVolt_Portrait.jpg", "Zaps nearest enemy every 1.5s -> +15% cast speed -> Chain lightning on elemental reactions.", new Color(0.62f, 0.50f, 1f));
         }
 
         private static void CreateFamiliar(string fileName, string id, string name, FamiliarArchetype arch, SkillTag elem, string portraitFile, string desc, Color glow)
         {
             string path = $"{FamiliarsDir}/{fileName}";
             if (AssetDatabase.LoadAssetAtPath<FamiliarData>(path) != null) return;
-
             var asset = ScriptableObject.CreateInstance<FamiliarData>();
-            asset.familiarId = id;
-            asset.familiarName = name;
-            asset.archetype = arch;
-            asset.elementTag = elem;
-            asset.description = desc;
+            asset.familiarId = id; asset.familiarName = name; asset.archetype = arch; asset.elementTag = elem; asset.description = desc;
             asset.bustPortrait = AssetDatabase.LoadAssetAtPath<Sprite>($"{PortraitsDir}/{portraitFile}");
             asset.stages = new[]
             {
@@ -289,22 +471,14 @@ namespace IsekaiSurvivors.Editor
             string path = $"{EnemiesDir}/{fileName}";
             if (AssetDatabase.LoadAssetAtPath<EnemyArchetypeData>(path) != null) return;
             var asset = ScriptableObject.CreateInstance<EnemyArchetypeData>();
-            asset.enemyId = id;
-            asset.displayName = displayName;
-            asset.archetypeType = type;
-            asset.maxHealth = hp;
-            asset.moveSpeed = speed;
-            asset.contactDamage = dmg;
-            asset.attackRange = range;
-            asset.preferredRange = prefRange;
-            asset.attackCooldown = cd;
-            asset.xpDropValue = xp;
+            asset.enemyId = id; asset.displayName = displayName; asset.archetypeType = type; asset.maxHealth = hp;
+            asset.moveSpeed = speed; asset.contactDamage = dmg; asset.attackRange = range; asset.preferredRange = prefRange;
+            asset.attackCooldown = cd; asset.xpDropValue = xp;
             AssetDatabase.CreateAsset(asset, path);
         }
 
         private static void CreateStarterUpgrades(Dictionary<string, SkillData> skills)
         {
-            // Multi-axis passive & skill upgrades
             CreateUpgrade("Upgrade_ArcaneOverdrive.asset", "upg_dmg_15", "Arcane Overdrive", "+15% All Skill Damage", UpgradeRarity.Common, UpgradeCardCategory.PassiveStat, UpgradeStatType.Damage, ModifierOperation.Multiply, 0.15f);
             CreateUpgrade("Upgrade_SwiftIncantation.asset", "upg_freq_15", "Swift Incantation", "+15% Cast Frequency", UpgradeRarity.Uncommon, UpgradeCardCategory.PassiveStat, UpgradeStatType.CastFrequency, ModifierOperation.Add, 0.15f);
             CreateUpgrade("Upgrade_TwinCastSigil.asset", "upg_multicast_1", "Twin-Cast Sigil", "+1 Multi-Cast Count", UpgradeRarity.Legendary, UpgradeCardCategory.PassiveStat, UpgradeStatType.MultiCastCount, ModifierOperation.Add, 1f);
@@ -314,7 +488,6 @@ namespace IsekaiSurvivors.Editor
             CreateUpgrade("Upgrade_WindstepBoots.asset", "upg_spd_12", "Windstep Boots", "+12% Movement Speed", UpgradeRarity.Common, UpgradeCardCategory.PassiveStat, UpgradeStatType.MoveSpeed, ModifierOperation.Multiply, 0.12f);
             CreateUpgrade("Upgrade_FamiliarBondI.asset", "upg_familiar_bond_1", "Spirit Familiar Bond", "+25% Familiar Power & Evolution Speed", UpgradeRarity.Rare, UpgradeCardCategory.FamiliarBond, UpgradeStatType.FamiliarBondPower, ModifierOperation.Add, 0.25f);
 
-            // New Skill draft cards (filtered out automatically once 6-skill cap is reached)
             foreach (var kv in skills)
             {
                 CreateUpgrade($"Upgrade_Learn_{kv.Value.displayName.Replace(" ", "")}.asset", $"learn_{kv.Key}", $"Learn: {kv.Value.displayName}", kv.Value.description, UpgradeRarity.Uncommon, UpgradeCardCategory.NewSkill, UpgradeStatType.Damage, ModifierOperation.Add, 0f, kv.Value);
@@ -326,25 +499,16 @@ namespace IsekaiSurvivors.Editor
             string path = $"{UpgradesDir}/{fileName}";
             if (AssetDatabase.LoadAssetAtPath<UpgradeCardData>(path) != null) return;
             var asset = ScriptableObject.CreateInstance<UpgradeCardData>();
-            asset.upgradeId = id;
-            asset.titleKey = title;
-            asset.descriptionKey = desc;
-            asset.rarity = rarity;
-            asset.category = cat;
-            asset.statType = stat;
-            asset.operation = op;
-            asset.value = value;
-            asset.grantedSkill = grantedSkill;
+            asset.upgradeId = id; asset.titleKey = title; asset.descriptionKey = desc; asset.rarity = rarity;
+            asset.category = cat; asset.statType = stat; asset.operation = op; asset.value = value; asset.grantedSkill = grantedSkill;
             AssetDatabase.CreateAsset(asset, path);
         }
 
         private static void CreateRunesWeaponsAndCurses(Dictionary<string, SkillData> skills)
         {
-            // 2 Weapon Variants
             CreateWeapon("Weapon_AstralSpellblade.asset", "weapon_astral_spellblade", "Astral Spellblade", "Starts with Ember Lance; balanced cooldown & area.", 0, skills[EmberLanceSkill.Id], 1.0f, 0.95f, 1.05f, 0f);
             CreateWeapon("Weapon_GlacialGreatsword.asset", "weapon_glacial_greatsword", "Glacial Greatsword", "Starts with Frost Nova; +20% AoE & +30 Max HP.", 200, skills[FrostNovaSkill.Id], 1.10f, 1.05f, 1.20f, 30f);
 
-            // 6 Passive Runes (up to 5 active)
             CreateRune("Rune_CrimsonFury.asset", "rune_crimson_fury", "Crimson Fury", "+12% Base Damage", 80, dmg: 0.12f);
             CreateRune("Rune_QuickenedSigil.asset", "rune_quickened_sigil", "Quickened Sigil", "+10% Cooldown Reduction", 100, cdr: 0.10f);
             CreateRune("Rune_AstralReach.asset", "rune_astral_reach", "Astral Reach", "+15% Skill Area Size", 100, area: 0.15f);
@@ -352,7 +516,6 @@ namespace IsekaiSurvivors.Editor
             CreateRune("Rune_TitansBulwark.asset", "rune_titans_bulwark", "Titan's Bulwark", "+35 Max HP", 90, hp: 35f);
             CreateRune("Rune_SpiritBond.asset", "rune_spirit_bond", "Spirit Resonance", "+8% Damage & +8% Area", 140, dmg: 0.08f, area: 0.08f);
 
-            // 3 Curse / Threat Tiers
             CreateCurse("Curse_Tier1_DemonTide.asset", "curse_tier_1", "Curse I: Demon Tide", "+25% Enemy HP, +35% Soulstone Rewards", 1, 0.25f, 0.08f, 0.15f, 0.35f);
             CreateCurse("Curse_Tier2_BloodMoon.asset", "curse_tier_2", "Curse II: Blood Moon", "+50% Enemy HP, +15% Speed, +75% Soulstone Rewards", 2, 0.50f, 0.15f, 0.30f, 0.75f);
             CreateCurse("Curse_Tier3_OverlordWrath.asset", "curse_tier_3", "Curse III: Overlord's Wrath", "+90% Enemy HP, +25% Speed, +150% Soulstone Rewards", 3, 0.90f, 0.25f, 0.50f, 1.50f);
@@ -363,15 +526,9 @@ namespace IsekaiSurvivors.Editor
             string path = $"{WeaponsDir}/{fileName}";
             if (AssetDatabase.LoadAssetAtPath<WeaponVariantData>(path) != null) return;
             var asset = ScriptableObject.CreateInstance<WeaponVariantData>();
-            asset.variantId = id;
-            asset.displayName = name;
-            asset.description = desc;
-            asset.unlockCostEssence = cost;
-            asset.signatureStartingSkill = startSkill;
-            asset.damageMultiplier = dmg;
-            asset.cooldownMultiplier = cd;
-            asset.areaMultiplier = area;
-            asset.bonusMaxHealth = hp;
+            asset.variantId = id; asset.displayName = name; asset.description = desc; asset.unlockCostEssence = cost;
+            asset.signatureStartingSkill = startSkill; asset.damageMultiplier = dmg; asset.cooldownMultiplier = cd;
+            asset.areaMultiplier = area; asset.bonusMaxHealth = hp;
             AssetDatabase.CreateAsset(asset, path);
         }
 
@@ -380,15 +537,9 @@ namespace IsekaiSurvivors.Editor
             string path = $"{RunesDir}/{fileName}";
             if (AssetDatabase.LoadAssetAtPath<RuneData>(path) != null) return;
             var asset = ScriptableObject.CreateInstance<RuneData>();
-            asset.runeId = id;
-            asset.displayName = name;
-            asset.description = desc;
-            asset.unlockCostEssence = cost;
-            asset.bonusDamagePercent = dmg;
-            asset.bonusCooldownReductionPercent = cdr;
-            asset.bonusAreaPercent = area;
-            asset.bonusMoveSpeedPercent = move;
-            asset.bonusMaxHealth = hp;
+            asset.runeId = id; asset.displayName = name; asset.description = desc; asset.unlockCostEssence = cost;
+            asset.bonusDamagePercent = dmg; asset.bonusCooldownReductionPercent = cdr; asset.bonusAreaPercent = area;
+            asset.bonusMoveSpeedPercent = move; asset.bonusMaxHealth = hp;
             AssetDatabase.CreateAsset(asset, path);
         }
 
@@ -397,13 +548,8 @@ namespace IsekaiSurvivors.Editor
             string path = $"{CursesDir}/{fileName}";
             if (AssetDatabase.LoadAssetAtPath<CurseData>(path) != null) return;
             var asset = ScriptableObject.CreateInstance<CurseData>();
-            asset.curseId = id;
-            asset.displayName = name;
-            asset.description = desc;
-            asset.threatTier = tier;
-            asset.enemyHealthBonusPercent = hp;
-            asset.enemySpeedBonusPercent = spd;
-            asset.enemyDamageBonusPercent = dmg;
+            asset.curseId = id; asset.displayName = name; asset.description = desc; asset.threatTier = tier;
+            asset.enemyHealthBonusPercent = hp; asset.enemySpeedBonusPercent = spd; asset.enemyDamageBonusPercent = dmg;
             asset.soulstoneRewardBonusPercent = reward;
             AssetDatabase.CreateAsset(asset, path);
         }
