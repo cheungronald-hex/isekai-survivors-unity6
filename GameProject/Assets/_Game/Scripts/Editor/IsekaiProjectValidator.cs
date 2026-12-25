@@ -180,7 +180,7 @@ namespace IsekaiSurvivors.Editor
             int missing = 0;
             foreach (PlayerController pc in Object.FindObjectsByType<PlayerController>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                Animator a = pc.GetComponent<Animator>();
+                Animator a = pc.GetComponentInChildren<Animator>(true);
                 if (a == null || a.runtimeAnimatorController == null || pc.GetComponent<CharacterAnimatorBridge>() == null)
                 {
                     missing++;
