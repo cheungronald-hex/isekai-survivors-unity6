@@ -70,10 +70,18 @@ namespace IsekaiSurvivors.Editor
                 if (importer == null) continue;
 
                 bool changed = false;
-                if (importer.animationType != ModelImporterAnimationType.Human)
+                bool isProceduralRig = path.Contains("_Animated.fbx") || path.Contains("TestHero");
+                ModelImporterAnimationType desiredType = isProceduralRig
+                    ? ModelImporterAnimationType.Generic
+                    : ModelImporterAnimationType.Human;
+
+                if (importer.animationType != desiredType)
                 {
-                    importer.animationType = ModelImporterAnimationType.Human;
-                    importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                    importer.animationType = desiredType;
+                    if (desiredType == ModelImporterAnimationType.Human)
+                    {
+                        importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                    }
                     changed = true;
                 }
 

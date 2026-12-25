@@ -116,13 +116,19 @@ namespace IsekaiSurvivors.Player
             aimAction?.action.Disable();
         }
 
+        [Header("Player Slot (0 = P1 WASD, 1 = P2 IJKL)")]
+        [SerializeField] private int playerIndex = 0;
+
         private void Update()
         {
             float dt = Time.deltaTime;
             ReadMoveAndAimInput();
+            PollFallbackButtons();
             UpdateTimers(dt);
             ApplyMovement(dt);
         }
+
+        public void SetPlayerIndex(int idx) => playerIndex = idx;
 
         /// <summary>
         /// Refunds a percentage (0..1) of the Dash cooldown (used by synergies like Blade Waltz).
@@ -151,8 +157,24 @@ namespace IsekaiSurvivors.Player
 
         private void ReadMoveAndAimInput()
         {
-            _moveInput = moveAction != null ? moveAction.action.ReadValue<Vector2>() : Vector2.zero;
-            _aimInput = aimAction != null ? aimAction.action.ReadValue<Vector2>() : Vector2.zero;
+            if (moveAction != null)
+            {
+                _moveInput = moveAction.action.ReadValue<Vector2>();
+            }
+            else
+            {
+                _moveInput = ReadFallbackMove();
+            }
+
+            if (aimAction != null)
+            {
+                _aimInput = aimAction.action.ReadValue<Vector2>();
+            }
+            else
+            {
+                Gamepad pad = playerIndex < Gamepad.all.Count ? Gamepad.all[playerIndex] : null;
+                _aimInput = pad != null ? pad.rightStick.ReadValue() : Vector2.zero;
+            }
 
             if (HasAimOverride)
             {
@@ -164,7 +186,71 @@ namespace IsekaiSurvivors.Player
             }
         }
 
-        private void HandleDashPerformed(InputAction.CallbackContext ctx)
+        private Vector2 ReadFallbackMove()
+        {
+            Vector2 v = Vector2.zero;
+            Keyboard kb = Keyboard.current;
+            if (kb != null)
+            {
+                if (playerIndex == 0)
+                {
+                    if (kb.wKey.isPressed || kb.upArrowKey.isPressed) v.y += 1f;
+                    if (kb.sKey.isPressed || kb.downArrowKey.isPressed) v.y -= 1f;
+                    if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) v.x += 1f;
+                    if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) v.x -= 1f;
+                }
+                else
+                {
+                    if (kb.iKey.isPressed) v.y += 1f;
+                    if (kb.kKey.isPressed) v.y -= 1f;
+                    if (kb.lKey.isPressed) v.x += 1f;
+                    if (kb.jKey.isPressed) v.x -= 1f;
+                }
+            }
+
+            Gamepad pad = playerIndex < Gamepad.all.Count ? Gamepad.all[playerIndex] : null;
+            if (pad != null)
+            {
+                Vector2 stick = pad.leftStick.ReadValue();
+                if (stick.sqrMagnitude > 0.04f) v = stick;
+                else if (pad.dpad.ReadValue().sqrMagnitude > 0.04f) v = pad.dpad.ReadValue();
+            }
+
+            return v.sqrMagnitude > 1f ? v.normalized : v;
+        }
+
+        private void PollFallbackButtons()
+        {
+            Keyboard kb = Keyboard.current;
+            Gamepad pad = playerIndex < Gamepad.all.Count ? Gamepad.all[playerIndex] : null;
+
+            if (dashAction == null)
+            {
+                bool dashPressed = (kb != null && ((playerIndex == 0 && kb.spaceKey.wasPressedThisFrame) ||
+                                                   (playerIndex == 1 && (kb.rightShiftKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame))))
+                                || (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.rightTrigger.wasPressedThisFrame));
+                if (dashPressed) TriggerDashInternal();
+            }
+
+            if (interactAction == null)
+            {
+                bool interactPressed = (kb != null && ((playerIndex == 0 && kb.eKey.wasPressedThisFrame) ||
+                                                       (playerIndex == 1 && (kb.oKey.wasPressedThisFrame || kb.uKey.wasPressedThisFrame))))
+                                    || (pad != null && pad.buttonWest.wasPressedThisFrame);
+                if (interactPressed && Time.timeScale > 0.001f) OnInteractPressed?.Invoke();
+            }
+
+            if (pauseAction == null && playerIndex == 0)
+            {
+                bool pausePressed = (kb != null && kb.escapeKey.wasPressedThisFrame)
+                                 || (pad != null && pad.startButton.wasPressedThisFrame);
+                if (pausePressed) OnPausePressed?.Invoke();
+            }
+        }
+
+        private void HandleDashPerformed(InputAction.CallbackContext ctx) => TriggerDashInternal();
+
+        private void TriggerDashInternal()
         {
             if (Time.timeScale <= 0.001f || IsDashing || _dashCooldownTimer > 0f)
             {

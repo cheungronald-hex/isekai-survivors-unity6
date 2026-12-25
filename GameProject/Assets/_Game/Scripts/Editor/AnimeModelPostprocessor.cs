@@ -45,10 +45,17 @@ namespace IsekaiSurvivors.Editor
             importer.importLights = false;
             importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
 
-            // Configure Humanoid rig and auto-generate Avatar for Mixamo / AccuRIG / Rigify skeletons
-            importer.animationType = ModelImporterAnimationType.Human;
-            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-            importer.autoGenerateAvatarMappingIfUnspecified = true;
+            // Use Generic rig for Blender-exported *_Animated.fbx (plays all 6 skeletal clips cleanly)
+            // and Humanoid for external Mixamo/AccuRIG characters
+            bool isProceduralRig = assetPath.Contains("_Animated.fbx") || assetPath.Contains("TestHero");
+            importer.animationType = isProceduralRig
+                ? ModelImporterAnimationType.Generic
+                : ModelImporterAnimationType.Human;
+            if (!isProceduralRig)
+            {
+                importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                importer.autoGenerateAvatarMappingIfUnspecified = true;
+            }
         }
 
         private void OnPreprocessAnimation()

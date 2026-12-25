@@ -122,15 +122,45 @@ namespace IsekaiSurvivors.Editor
             camObj.transform.rotation = Quaternion.Euler(54f, 0f, 0f);
             var sharedCam = camObj.AddComponent<CoopSharedCamera>();
 
-            // 5. Player 1, Player 2 (Co-Op), & Spirit Familiar with visible cel-shaded visuals
-            var playerObj = CreateHeroObject("Hero_Player1_ArcaneSpellblade", Vector3.zero, new Color(0.20f, 0.45f, 0.90f));
+            // 5. Build Playable Runtime Prefabs (Enemies, Boss, Projectiles, XP, Obelisk)
+            EnsureDir($"{PrefabsDir}/Enemies");
+            EnsureDir($"{PrefabsDir}/Projectiles");
+            EnsureDir($"{PrefabsDir}/Pickups");
+
+            var xpPrefab = CreateSimplePrefab<XpCrystalPickup>($"{PrefabsDir}/Pickups/Pickup_XpCrystal.prefab", PrimitiveType.Sphere, new Vector3(0.35f, 0.55f, 0.35f), new Color(0.20f, 0.95f, 1.0f), addCollider: false);
+            var boltPrefab = CreateSimplePrefab<EmberBoltProjectile>($"{PrefabsDir}/Projectiles/Projectile_EmberBolt.prefab", PrimitiveType.Sphere, new Vector3(0.45f, 0.45f, 0.45f), new Color(1.0f, 0.42f, 0.12f), addCollider: false);
+            WireMask(boltPrefab, "targetLayers", ~0);
+
+            var totemPrefab = CreateSimplePrefab<BlightTotemEntity>($"{PrefabsDir}/Projectiles/Entity_BlightTotem.prefab", PrimitiveType.Cylinder, new Vector3(0.6f, 1.0f, 0.6f), new Color(0.28f, 0.92f, 0.35f), addCollider: true);
+            WireMask(totemPrefab, "enemyLayers", ~0);
+
+            var wellPrefab = CreateSimplePrefab<GravityWellEntity>($"{PrefabsDir}/Projectiles/Entity_GravityWell.prefab", PrimitiveType.Sphere, new Vector3(1.4f, 0.15f, 1.4f), new Color(0.62f, 0.20f, 1.0f), addCollider: false);
+            WireMask(wellPrefab, "enemyLayers", ~0);
+
+            var obeliskPrefab = CreateSimplePrefab<DemonRiftObelisk>($"{PrefabsDir}/Enemies/Obelisk_DemonRift.prefab", PrimitiveType.Cube, new Vector3(1.2f, 3.2f, 1.2f), new Color(0.42f, 0.12f, 0.52f), addCollider: true);
+            WireRef(obeliskPrefab, "rewardCrystalPrefab", xpPrefab);
+
+            var swarmData = AssetDatabase.LoadAssetAtPath<EnemyArchetypeData>($"{EnemiesDir}/Enemy_GoblinSwarm.asset");
+            var rangedData = AssetDatabase.LoadAssetAtPath<EnemyArchetypeData>($"{EnemiesDir}/Enemy_SkeletonArcher.asset");
+            var chargerData = AssetDatabase.LoadAssetAtPath<EnemyArchetypeData>($"{EnemiesDir}/Enemy_DireWolfCharger.asset");
+            var tankData = AssetDatabase.LoadAssetAtPath<EnemyArchetypeData>($"{EnemiesDir}/Enemy_ArmoredOgreTank.asset");
+            var bossData = AssetDatabase.LoadAssetAtPath<EnemyArchetypeData>($"{EnemiesDir}/Enemy_DemonLordGeneral.asset");
+
+            WireEnemyPrefab(swarmData, "Monster_GoblinSwarm", new Color(0.35f, 0.78f, 0.30f), xpPrefab);
+            WireEnemyPrefab(rangedData, "Monster_SkeletonArcher", new Color(0.60f, 0.42f, 0.85f), xpPrefab);
+            WireEnemyPrefab(chargerData, "Monster_DireWolfCharger", new Color(0.28f, 0.34f, 0.56f), xpPrefab);
+            WireEnemyPrefab(tankData, "Monster_ArmoredOgreTank", new Color(0.78f, 0.28f, 0.22f), xpPrefab);
+            var bossPrefab = CreateBossPrefab(bossData);
+
+            // 6. Player 1, Player 2 (Co-Op), & Spirit Familiar with visible cel-shaded animated FBX
+            var playerObj = CreateHeroObject("Hero_Player1_ArcaneSpellblade", Vector3.zero, new Color(0.20f, 0.45f, 0.90f), 0, boltPrefab, totemPrefab, wellPrefab);
             var playerCtrl = playerObj.GetComponent<PlayerController>();
             var playerHp = playerObj.GetComponent<HealthComponent>();
             var p1Revive = playerObj.GetComponent<CoopReviveZone>();
             var playerXp = playerObj.GetComponent<PlayerExperience>();
             var caster = playerObj.GetComponent<SkillCaster>();
 
-            var playerTwoObj = CreateHeroObject("Hero_Player2_ArcaneSpellblade", new Vector3(2.5f, 0f, 0f), new Color(0.85f, 0.24f, 0.34f));
+            var playerTwoObj = CreateHeroObject("Hero_Player2_ArcaneSpellblade", new Vector3(2.5f, 0f, 0f), new Color(0.85f, 0.24f, 0.34f), 1, boltPrefab, totemPrefab, wellPrefab);
             var playerTwoCtrl = playerTwoObj.GetComponent<PlayerController>();
             var p2Revive = playerTwoObj.GetComponent<CoopReviveZone>();
             playerTwoObj.SetActive(false);
@@ -138,13 +168,14 @@ namespace IsekaiSurvivors.Editor
             var familiarObj = new GameObject("SpiritFamiliar");
             familiarObj.transform.position = new Vector3(-1f, 1.5f, -0.5f);
             var familiarCtrl = familiarObj.AddComponent<FamiliarController>();
+            WireMask(familiarCtrl, "enemyLayerMask", ~0);
 
-            // 6. Build Minimal Playable UI Canvas (Guild Hub + Combat HUD + Draft + Pause + Summary)
+            // 7. Build Playable UI Canvas (Guild Hub + Combat HUD + Pause + Summary)
             BuildPlayableCanvas(flow, meta, draft, playerHp, playerCtrl, caster, familiarCtrl,
                 out GuildHubUI guildHubUI, out GameObject hudRoot, out GameObject pauseRoot,
                 out MenuFocusHelper pauseFocus, out Button resumeBtn, out Button abandonBtn, out RunSummaryUI summaryUI);
 
-            // 7. Wire all serialized references
+            // 8. Wire all serialized references
             WireList(meta, "allFamiliars", LoadAll<FamiliarData>(FamiliarsDir));
             WireList(meta, "allWeaponVariants", LoadAll<WeaponVariantData>(WeaponsDir));
             WireList(meta, "allRunes", LoadAll<RuneData>(RunesDir));
@@ -175,6 +206,13 @@ namespace IsekaiSurvivors.Editor
             WireRef(director, "skillCaster", caster);
             WireRef(director, "upgradeDraftManager", draft);
             WireRef(director, "portalManager", portals);
+            WireRef(director, "swarmArchetype", swarmData);
+            WireRef(director, "rangedArchetype", rangedData);
+            WireRef(director, "chargerArchetype", chargerData);
+            WireRef(director, "tankArchetype", tankData);
+            WireRef(director, "obeliskPrefab", obeliskPrefab);
+            WireRef(director, "stageBossPrefab", bossPrefab);
+            WireRef(director, "stageBossData", bossData);
 
             WireRef(flow, "metaProgression", meta);
             WireRef(flow, "runDirector", director);
@@ -195,17 +233,106 @@ namespace IsekaiSurvivors.Editor
             AnimeAnimationGenerator.GenerateAndBindAllAnimations();
             IsekaiProjectValidator.ValidateAndAutoRepair();
 
-            // 8. Save as Assets/_Game/Scenes/MainGame.unity and set as Scene 0 in Build Settings
+            // 9. Save as Assets/_Game/Scenes/MainGame.unity and set as Scene 0 in Build Settings
             string scenePath = IsekaiEntryPointAutoSetup.MainScenePath;
             EditorSceneManager.SaveScene(scene, scenePath);
             RegisterSceneInBuildSettings(scenePath);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log($"[IsekaiMvpBootstrapper] Saved & opened entry point scene: {scenePath}. Press PLAY now!");
+            Debug.Log($"[IsekaiMvpBootstrapper] Saved & opened FULLY PLAYABLE scene: {scenePath}. Press PLAY now!");
         }
 
-        private static GameObject CreateHeroObject(string name, Vector3 pos, Color outfitColor)
+        private static T CreateSimplePrefab<T>(string prefabPath, PrimitiveType primitive, Vector3 scale, Color color, bool addCollider) where T : Component
+        {
+            var temp = GameObject.CreatePrimitive(primitive);
+            temp.name = Path.GetFileNameWithoutExtension(prefabPath);
+            temp.transform.localScale = scale;
+            if (!addCollider && temp.TryGetComponent<Collider>(out var col)) Object.DestroyImmediate(col);
+            ApplyColorMaterial(temp, color);
+            if (typeof(T) == typeof(DemonRiftObelisk)) temp.AddComponent<HealthComponent>();
+            temp.AddComponent<T>();
+
+            GameObject saved = PrefabUtility.SaveAsPrefabAsset(temp, prefabPath);
+            Object.DestroyImmediate(temp);
+            return saved.GetComponent<T>();
+        }
+
+        private static void WireEnemyPrefab(EnemyArchetypeData data, string modelSetName, Color fallbackColor, XpCrystalPickup xpPrefab)
+        {
+            if (data == null) return;
+            string prefabPath = $"{PrefabsDir}/Enemies/{modelSetName}_Prefab.prefab";
+            var temp = new GameObject(modelSetName);
+            var col = temp.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0f, 0.8f, 0f);
+            col.height = 1.6f;
+            col.radius = 0.45f;
+
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Art/Characters/{modelSetName}_Animated.fbx");
+            if (fbx != null)
+            {
+                var visual = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+                visual.transform.SetParent(temp.transform, false);
+            }
+            else
+            {
+                var vis = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                vis.transform.SetParent(temp.transform, false);
+                vis.transform.localPosition = new Vector3(0f, 0.8f, 0f);
+                Object.DestroyImmediate(vis.GetComponent<Collider>());
+                ApplyColorMaterial(vis, fallbackColor);
+            }
+
+            temp.AddComponent<HealthComponent>();
+            temp.AddComponent<StatusEffectController>();
+            var ec = temp.AddComponent<EnemyController>();
+            temp.AddComponent<CharacterAnimatorBridge>();
+            WireRef(ec, "archetype", data);
+            WireRef(ec, "xpCrystalPrefab", xpPrefab);
+            WireMask(ec, "playerLayer", ~0);
+
+            GameObject saved = PrefabUtility.SaveAsPrefabAsset(temp, prefabPath);
+            Object.DestroyImmediate(temp);
+            data.prefab = saved;
+            EditorUtility.SetDirty(data);
+        }
+
+        private static DemonLordBossController CreateBossPrefab(EnemyArchetypeData bossData)
+        {
+            string prefabPath = $"{PrefabsDir}/Enemies/Boss_DemonLordGeneral_Prefab.prefab";
+            var temp = new GameObject("Boss_DemonLordGeneral");
+            var col = temp.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0f, 1.3f, 0f);
+            col.height = 2.6f;
+            col.radius = 0.8f;
+
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Art/Characters/Boss_DemonLordGeneral_Animated.fbx");
+            if (fbx != null)
+            {
+                var visual = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+                visual.transform.SetParent(temp.transform, false);
+            }
+
+            temp.AddComponent<HealthComponent>();
+            temp.AddComponent<StatusEffectController>();
+            var boss = temp.AddComponent<DemonLordBossController>();
+            temp.AddComponent<CharacterAnimatorBridge>();
+            WireRef(boss, "bossArchetype", bossData);
+            WireMask(boss, "playerLayer", ~0);
+
+            GameObject saved = PrefabUtility.SaveAsPrefabAsset(temp, prefabPath);
+            Object.DestroyImmediate(temp);
+            if (bossData != null)
+            {
+                bossData.prefab = saved;
+                EditorUtility.SetDirty(bossData);
+            }
+            return saved.GetComponent<DemonLordBossController>();
+        }
+
+        private static GameObject CreateHeroObject(
+            string name, Vector3 pos, Color outfitColor, int playerIdx,
+            EmberBoltProjectile boltPrefab, BlightTotemEntity totemPrefab, GravityWellEntity wellPrefab)
         {
             var go = new GameObject(name);
             go.transform.position = pos;
@@ -214,7 +341,6 @@ namespace IsekaiSurvivors.Editor
             cc.height = 1.7f;
             cc.radius = 0.4f;
 
-            // Instantiate the real rigged & animated semi-chibi Hero FBX (with capsule fallback)
             GameObject fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Art/Characters/Hero_ArcaneSpellblade_Animated.fbx");
             if (fbxAsset != null)
             {
@@ -233,29 +359,48 @@ namespace IsekaiSurvivors.Editor
                 body.transform.localScale = new Vector3(0.65f, 0.65f, 0.65f);
                 Object.DestroyImmediate(body.GetComponent<Collider>());
                 ApplyColorMaterial(body, outfitColor);
-
-                var head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                head.name = "Visual_ChibiHead";
-                head.transform.SetParent(go.transform, false);
-                head.transform.localPosition = new Vector3(0f, 1.45f, 0f);
-                head.transform.localScale = new Vector3(0.55f, 0.55f, 0.55f);
-                Object.DestroyImmediate(head.GetComponent<Collider>());
-                ApplyColorMaterial(head, new Color(0.98f, 0.85f, 0.78f));
             }
 
-            go.AddComponent<PlayerController>();
+            var pc = go.AddComponent<PlayerController>();
+            pc.SetPlayerIndex(playerIdx);
             go.AddComponent<HealthComponent>();
             go.AddComponent<CoopReviveZone>();
             go.AddComponent<StatusEffectController>();
             go.AddComponent<PlayerExperience>();
-            go.AddComponent<SkillCaster>();
-            go.AddComponent<EmberLanceSkill>();
-            go.AddComponent<FrostNovaSkill>();
-            go.AddComponent<ArcaneSparkSkill>();
-            go.AddComponent<BlightTotemSkill>();
-            go.AddComponent<GravityWellSkill>();
-            go.AddComponent<BladeWaltzSkill>();
+            var caster = go.AddComponent<SkillCaster>();
+            WireMask(caster, "enemyLayerMask", ~0);
+
+            var ember = go.AddComponent<EmberLanceSkill>();
+            WireRef(ember, "boltPrefab", boltPrefab);
+
+            var frost = go.AddComponent<FrostNovaSkill>();
+            WireMask(frost, "enemyLayers", ~0);
+
+            var spark = go.AddComponent<ArcaneSparkSkill>();
+            WireMask(spark, "enemyLayers", ~0);
+
+            var totem = go.AddComponent<BlightTotemSkill>();
+            WireRef(totem, "totemPrefab", totemPrefab);
+
+            var well = go.AddComponent<GravityWellSkill>();
+            WireRef(well, "wellPrefab", wellPrefab);
+
+            var blade = go.AddComponent<BladeWaltzSkill>();
+            WireMask(blade, "enemyLayers", ~0);
+
             return go;
+        }
+
+        private static void WireMask(Object target, string fieldName, int maskValue)
+        {
+            if (target == null) return;
+            var so = new SerializedObject(target);
+            SerializedProperty prop = so.FindProperty(fieldName);
+            if (prop != null)
+            {
+                prop.intValue = maskValue;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
         }
 
         private static void BuildPlayableCanvas(
@@ -374,7 +519,21 @@ namespace IsekaiSurvivors.Editor
             var img = obj.AddComponent<Image>();
             img.color = color;
             var btn = obj.AddComponent<Button>();
-            CreateUiLabel("Label", obj.transform, label, Vector2.zero, 24);
+
+            var txtObj = new GameObject("Label");
+            txtObj.transform.SetParent(obj.transform, false);
+            var trt = txtObj.AddComponent<RectTransform>();
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = Vector2.zero;
+            trt.offsetMax = Vector2.zero;
+            var uiText = txtObj.AddComponent<Text>();
+            uiText.text = label;
+            uiText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            uiText.fontSize = 24;
+            uiText.fontStyle = FontStyle.Bold;
+            uiText.alignment = TextAnchor.MiddleCenter;
+            uiText.color = Color.white;
             return btn;
         }
 

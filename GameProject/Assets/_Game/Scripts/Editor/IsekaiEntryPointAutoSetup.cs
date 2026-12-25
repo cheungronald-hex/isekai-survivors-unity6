@@ -31,6 +31,13 @@ namespace IsekaiSurvivors.Editor
         [MenuItem("IsekaiSurvivors/0. OPEN MAIN ENTRY SCENE (Press Play)")]
         public static void OpenMainEntryScene()
         {
+            if (EditorApplication.isPlaying)
+            {
+                EditorApplication.isPlaying = false;
+                Debug.Log("[IsekaiSurvivors] Stopped Play mode. Click '0. OPEN MAIN ENTRY SCENE' again if needed.");
+                return;
+            }
+
             if (!File.Exists(MainScenePath))
             {
                 IsekaiMvpBootstrapper.BuildPlayableScene();
